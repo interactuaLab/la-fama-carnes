@@ -358,9 +358,13 @@
                 Combo Cerrado
               </span>
               <h4 class="font-headline-md text-base font-bold text-primary truncate">${item.nombre}</h4>
+<<<<<<< HEAD
               <p class="font-body-sm text-xs text-on-surface-variant mt-0.5">
   ${item.personas ? `${item.personas} personas` : 'Presentación única'}${item.pesoEstimado ? ` · ${item.pesoEstimado} estimados` : ''}
 </p>
+=======
+              <p class="font-body-sm text-xs text-on-surface-variant mt-0.5">${item.personas} personas · ${item.pesoEstimado} estimados</p>
+>>>>>>> a41bedf79b1280068651efc94d0b3facf2a9e863
             </div>
             <button type="button" data-action="eliminar-item" data-prod-id="${item.id}"
               aria-label="Eliminar ${item.nombre}"
@@ -378,10 +382,18 @@
           </div>
 
           <div class="mt-2">
+<<<<<<< HEAD
   <span class="text-sm font-bold text-primary">
     $ ${Number(item.precio || 0).toLocaleString('es-CO')}
   </span>
 </div>
+=======
+            <span class="combo-provisional-badge text-[10px]">
+              <span class="material-symbols-outlined text-xs">info</span>
+              ${item.precioProvisionalTexto}
+            </span>
+          </div>
+>>>>>>> a41bedf79b1280068651efc94d0b3facf2a9e863
           <p class="font-body-sm text-[11px] text-on-surface-variant/70 mt-1.5 leading-relaxed">
             Los componentes de este combo no son modificables desde el pedido.
           </p>
