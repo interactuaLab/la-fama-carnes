@@ -688,7 +688,7 @@
               <span class="font-label-sm text-xs uppercase tracking-wider text-on-surface-variant font-semibold block mb-2">
                 Elige el tamaño:
               </span>
-              <div id="combos-unified-pills" class="flex gap-2 flex-wrap">
+              <div id="combos-unified-pills" class="grid grid-cols-2 md:grid-cols-4 gap-2">
                 ${pillsHtml}
               </div>
             </div>
