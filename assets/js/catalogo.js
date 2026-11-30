@@ -129,6 +129,7 @@
         id: prod.id,
         nombre: prod.nombre,
         categoria: prod.categoriaLabel || prod.categoria,
+        presentacion: prod.presentacion || 'Por confirmar',
         indicacion: indicacionInicial
       });
 
@@ -262,19 +263,27 @@
       if (item.esCombo) {
         const cant = item.cantidad || 1;
         texto += `${idx + 1}. *${item.nombre}* (${item.categoria})\n`;
-        texto += `   → Cantidad: ${cant} ${cant === 1 ? 'combo' : 'combos'} (${item.personas} personas / ${item.pesoEstimado} est.)\n`;
+        texto += `   → Cantidad: ${cant} ${cant === 1 ? 'combo' : 'combos'}${item.personas ? ` (${item.personas} personas)` : ''}${item.pesoEstimado ? ` (${item.pesoEstimado} est.)` : ''}\n`;
         if (item.composicionTexto) {
           texto += `   → Composición base: ${item.composicionTexto}\n`;
         }
-        if (item.precioProvisionalTexto) {
-          texto += `   → Ref. Precio de prueba: ${item.precioProvisionalTexto}\n`;
+        if (item.precio) {
+          texto += `   → Precio: $${Number(item.precio).toLocaleString('es-CO')} c/u`;
+          texto += ` | Subtotal: $${(Number(item.precio) * cant).toLocaleString('es-CO')}\n`;
         }
         texto += `\n`;
       } else {
+        const presentacion = item.presentacion ||
+          productos.find(p => p.id === item.id)?.presentacion ||
+          'Por confirmar';
+
         const detalle = item.indicacion && item.indicacion.trim() !== ''
           ? item.indicacion.trim()
-          : 'Porción o corte a consultar';
-        texto += `${idx + 1}. *${item.nombre}* (${item.categoria})\n   → Detalle/Cantidad: ${detalle}\n\n`;
+          : 'Cantidad por confirmar';
+
+        texto += `${idx + 1}. *${item.nombre}* (${item.categoria})\n`;
+        texto += `   → Presentación: ${presentacion}\n`;
+        texto += `   → Cantidad: ${detalle}\n\n`;
       }
     });
 
@@ -307,24 +316,25 @@
   /**
    * Renderiza el contenido interno del panel lateral
    */
+
   function renderizarDrawer() {
     if (!orderDrawerBody) return;
 
     if (listaPedido.length === 0) {
       orderDrawerBody.innerHTML = `
-        <div class="py-14 px-4 text-center flex flex-col items-center justify-center text-on-surface-variant">
-          <div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-secondary mb-3">
-            <span class="material-symbols-outlined text-3xl">receipt_long</span>
-          </div>
-          <h3 class="font-headline-md text-lg font-bold text-primary mb-1">Tu lista de pedido está vacía</h3>
-          <p class="font-body-sm text-xs max-w-xs mb-5 leading-relaxed">
-            Explora nuestro catálogo y pulsa «Agregar al pedido» en los cortes que deseas solicitar para consolidar tu solicitud.
-          </p>
-          <button type="button" id="drawerExploreBtn" class="px-5 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-title-sm text-xs font-semibold transition-colors">
-            Explorar catálogo
-          </button>
+      <div class="py-14 px-4 text-center flex flex-col items-center justify-center text-on-surface-variant">
+        <div class="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center text-secondary mb-3">
+          <span class="material-symbols-outlined text-3xl">receipt_long</span>
         </div>
-      `;
+        <h3 class="font-headline-md text-lg font-bold text-primary mb-1">Tu lista de pedido está vacía</h3>
+        <p class="font-body-sm text-xs max-w-xs mb-5 leading-relaxed">
+          Explora nuestro catálogo y pulsa «Agregar al pedido» en los cortes que deseas solicitar para consolidar tu solicitud.
+        </p>
+        <button type="button" id="drawerExploreBtn" class="px-5 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-title-sm text-xs font-semibold transition-colors">
+          Explorar catálogo
+        </button>
+      </div>
+    `;
 
       const exploreBtn = document.getElementById('drawerExploreBtn');
       if (exploreBtn) exploreBtn.addEventListener('click', cerrarDrawer);
@@ -334,100 +344,111 @@
     }
 
     let html = '';
+
     listaPedido.forEach(item => {
-
       if (item.esCombo) {
-        // ── Tarjeta combo cerrado ──────────────────────────────────────────
         const cant = item.cantidad || 1;
+
         html += `
-          <div class="order-item-card order-item-combo" data-order-item-id="${item.id}">
-            <div class="flex items-start justify-between gap-3 mb-2">
-              <div class="flex-1 min-w-0">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-secondary/15 text-secondary font-label-sm text-[10px] uppercase font-bold tracking-wider mb-1">
-                  <span class="material-symbols-outlined text-xs">local_fire_department</span>
-                  Combo Cerrado
-                </span>
-                <h4 class="font-headline-md text-base font-bold text-primary truncate">${item.nombre}</h4>
-                <p class="font-body-sm text-xs text-on-surface-variant mt-0.5">${item.personas} personas · ${item.pesoEstimado} estimados</p>
-              </div>
-              <button type="button" data-action="eliminar-item" data-prod-id="${item.id}"
-                aria-label="Eliminar ${item.nombre}"
-                class="shrink-0 text-on-surface-variant hover:text-secondary p-1 rounded-md transition-colors" title="Eliminar">
-                <span class="material-symbols-outlined text-xl">delete_outline</span>
-              </button>
-            </div>
-
-            <!-- Stepper cantidad -->
-            <div class="flex items-center gap-2 mt-2">
-              <span class="font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold">Cantidad:</span>
-              <button type="button" class="qty-stepper-btn" data-action="drawer-combo-menos" data-prod-id="${item.id}" aria-label="Reducir">−</button>
-              <span class="font-title-sm font-bold text-primary w-7 text-center tabular-nums" data-drawer-qty="${item.id}">${cant}</span>
-              <button type="button" class="qty-stepper-btn" data-action="drawer-combo-mas" data-prod-id="${item.id}" aria-label="Aumentar">+</button>
-              <span class="font-label-sm text-[11px] text-on-surface-variant ml-1">${cant === 1 ? 'combo' : 'combos'}</span>
-            </div>
-
-            <!-- Precio provisional -->
-            <div class="mt-2">
-              <span class="combo-provisional-badge text-[10px]">
-                <span class="material-symbols-outlined text-xs">info</span>
-                ${item.precioProvisionalTexto}
+        <div class="order-item-card order-item-combo" data-order-item-id="${item.id}">
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <div class="flex-1 min-w-0">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-secondary/15 text-secondary font-label-sm text-[10px] uppercase font-bold tracking-wider mb-1">
+                <span class="material-symbols-outlined text-xs">local_fire_department</span>
+                Combo Cerrado
               </span>
+              <h4 class="font-headline-md text-base font-bold text-primary truncate">${item.nombre}</h4>
+              <p class="font-body-sm text-xs text-on-surface-variant mt-0.5">
+  ${item.personas ? `${item.personas} personas` : 'Presentación única'}${item.pesoEstimado ? ` · ${item.pesoEstimado} estimados` : ''}
+</p>
             </div>
-            <p class="font-body-sm text-[11px] text-on-surface-variant/70 mt-1.5 leading-relaxed">
-              Los componentes de este combo no son modificables desde el pedido.
-            </p>
-          </div>`;
+            <button type="button" data-action="eliminar-item" data-prod-id="${item.id}"
+              aria-label="Eliminar ${item.nombre}"
+              class="shrink-0 text-on-surface-variant hover:text-secondary p-1 rounded-md transition-colors" title="Eliminar">
+              <span class="material-symbols-outlined text-xl">delete_outline</span>
+            </button>
+          </div>
 
+          <div class="flex items-center gap-2 mt-2">
+            <span class="font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant font-semibold">Cantidad:</span>
+            <button type="button" class="qty-stepper-btn" data-action="drawer-combo-menos" data-prod-id="${item.id}" aria-label="Reducir">−</button>
+            <span class="font-title-sm font-bold text-primary w-7 text-center tabular-nums" data-drawer-qty="${item.id}">${cant}</span>
+            <button type="button" class="qty-stepper-btn" data-action="drawer-combo-mas" data-prod-id="${item.id}" aria-label="Aumentar">+</button>
+            <span class="font-label-sm text-[11px] text-on-surface-variant ml-1">${cant === 1 ? 'combo' : 'combos'}</span>
+          </div>
+
+          <div class="mt-2">
+  <span class="text-sm font-bold text-primary">
+    $ ${Number(item.precio || 0).toLocaleString('es-CO')}
+  </span>
+</div>
+          <p class="font-body-sm text-[11px] text-on-surface-variant/70 mt-1.5 leading-relaxed">
+            Los componentes de este combo no son modificables desde el pedido.
+          </p>
+        </div>`;
       } else {
-        // ── Tarjeta producto individual ───────────────────────────────────
+        const presentacion = item.presentacion ||
+          productos.find(p => p.id === item.id)?.presentacion ||
+          'Por confirmar';
+
+        const modalidad = String(presentacion).toLowerCase();
+        const esPeso = modalidad.includes('peso');
+        const esPaquete = modalidad.includes('paquete');
+
+        let sugerencias = '';
+
+        if (esPeso) {
+          sugerencias = `
+          <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="500 gramos" class="quick-qty-btn">500g</button>
+          <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="1 kilo" class="quick-qty-btn">1 kg</button>
+          <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="2 kilos" class="quick-qty-btn">2 kg</button>`;
+        } else if (esPaquete) {
+          sugerencias = `
+          <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="1 paquete" class="quick-qty-btn">1 paquete</button>
+          <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="2 paquetes" class="quick-qty-btn">2 paquetes</button>
+          <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="3 paquetes" class="quick-qty-btn">3 paquetes</button>`;
+        }
+
         html += `
-          <div class="order-item-card" data-order-item-id="${item.id}">
-            <div class="flex items-start justify-between gap-3 mb-2">
-              <div>
-                <span class="inline-block px-2 py-0.5 rounded bg-primary-container/10 text-primary font-label-sm text-[10px] uppercase font-bold tracking-wider mb-1">
-                  ${item.categoria}
-                </span>
-                <h4 class="font-headline-md text-base font-bold text-primary">${item.nombre}</h4>
-              </div>
-              <button type="button"
-                      data-action="eliminar-item"
-                      data-prod-id="${item.id}"
-                      aria-label="Eliminar ${item.nombre}"
-                      class="text-on-surface-variant hover:text-secondary p-1 rounded-md transition-colors" title="Eliminar corte">
-                <span class="material-symbols-outlined text-xl">delete_outline</span>
-              </button>
+        <div class="order-item-card" data-order-item-id="${item.id}">
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <div>
+              <span class="inline-block px-2 py-0.5 rounded bg-primary-container/10 text-primary font-label-sm text-[10px] uppercase font-bold tracking-wider mb-1">
+                ${item.categoria}
+              </span>
+              <h4 class="font-headline-md text-base font-bold text-primary">${item.nombre}</h4>
+              <p class="text-xs text-on-surface-variant mt-1">
+                Presentación: <strong>${presentacion}</strong>
+              </p>
             </div>
+            <button type="button" data-action="eliminar-item" data-prod-id="${item.id}"
+              aria-label="Eliminar ${item.nombre}"
+              class="text-on-surface-variant hover:text-secondary p-1 rounded-md transition-colors" title="Eliminar corte">
+              <span class="material-symbols-outlined text-xl">delete_outline</span>
+            </button>
+          </div>
 
-            <!-- Campo libre de cantidad o presentación -->
-            <div class="mt-2">
-              <label class="block font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant mb-1 font-semibold">
-                Cantidad o presentación deseada:
-              </label>
-              <input type="text"
-                     data-action="cambiar-indicacion"
-                     data-prod-id="${item.id}"
-                     class="order-item-input"
-                     placeholder="Ej: 500g, 1 kg, 2 unidades o al gusto..."
-                     value="${escapeHtml(item.indicacion || '')}">
-            </div>
+          <div class="mt-2">
+            <label class="block font-label-sm text-[11px] uppercase tracking-wider text-on-surface-variant mb-1 font-semibold">
+              Cantidad deseada:
+            </label>
+            <input type="text" data-action="cambiar-indicacion"
+              data-prod-id="${item.id}" class="order-item-input"
+              placeholder="${esPeso ? 'Ej: 500 gramos o 1 kilo' : esPaquete ? 'Ej: 2 paquetes' : 'Indica la cantidad deseada'}"
+              value="${escapeHtml(item.indicacion || '')}">
+          </div>
 
-            <!-- Píldoras de sugerencias rápidas -->
+          ${sugerencias ? `
             <div class="flex items-center gap-1.5 mt-2 flex-wrap">
               <span class="text-[10px] text-on-surface-variant/70 font-medium">Sugerencias:</span>
-              <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="500 gramos" class="quick-qty-btn">500g</button>
-              <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="1 kilo" class="quick-qty-btn">1 kg</button>
-              <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="2 kilos" class="quick-qty-btn">2 kg</button>
-              <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="Unidades" class="quick-qty-btn">Unidades</button>
-              <button type="button" data-action="sugerir-qty" data-prod-id="${item.id}" data-val="Paquetes" class="quick-qty-btn">Paquetes</button>
-            </div>
-          </div>
-        `;
+              ${sugerencias}
+            </div>` : ''}
+        </div>`;
       }
     });
 
     orderDrawerBody.innerHTML = html;
 
-    // Escuchadores para los inputs de cantidad libre
     orderDrawerBody.querySelectorAll('input[data-action="cambiar-indicacion"]').forEach(input => {
       input.addEventListener('input', (e) => {
         const prodId = e.target.getAttribute('data-prod-id');
@@ -435,9 +456,8 @@
       });
     });
 
-    // Escuchadores para botones de sugerencia rápida
     orderDrawerBody.querySelectorAll('button[data-action="sugerir-qty"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', () => {
         const prodId = btn.getAttribute('data-prod-id');
         const valor = btn.getAttribute('data-val');
         const input = orderDrawerBody.querySelector(`input[data-action="cambiar-indicacion"][data-prod-id="${prodId}"]`);
@@ -449,15 +469,12 @@
       });
     });
 
-    // Escuchadores para eliminar corte/combo
     orderDrawerBody.querySelectorAll('button[data-action="eliminar-item"]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const prodId = btn.getAttribute('data-prod-id');
-        eliminarDelPedido(prodId);
+      btn.addEventListener('click', () => {
+        eliminarDelPedido(btn.getAttribute('data-prod-id'));
       });
     });
 
-    // Escuchadores stepper cantidad combos en el drawer (−)
     orderDrawerBody.querySelectorAll('button[data-action="drawer-combo-menos"]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-prod-id');
@@ -470,7 +487,6 @@
       });
     });
 
-    // Escuchadores stepper cantidad combos en el drawer (+)
     orderDrawerBody.querySelectorAll('button[data-action="drawer-combo-mas"]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-prod-id');
@@ -485,6 +501,7 @@
 
     actualizarEnlaceWhatsApp();
   }
+
 
   /**
    * Muestra notificación toast flotante
@@ -527,11 +544,11 @@
       const data = await resp.json();
       combosData = (data.combos || []).filter(c => c.activo);
 
-      // Inicializar estado selector por combo (segunda presentación o primera por defecto)
+      // Inicializar selector en la primera presentación
       combosData.forEach(combo => {
         if (!comboSeleccionadoActual[combo.id]) {
           comboSeleccionadoActual[combo.id] = {
-            presentacionId: (combo.presentaciones[1] || combo.presentaciones[0]).id,
+            presentacionId: combo.presentaciones[0].id,
             cantidad: 1
           };
         }
@@ -560,173 +577,228 @@
   }
 
   /**
-   * Renderiza las tarjetas de combos en #combosContainer.
+   * Renderiza la sección Combos y Kits como una única tarjeta unificada.
+   * Las 4 presentaciones (Parrillero 4, 6, 8 y Familiar) se muestran
+   * como pills en un solo selector. El estado activo global se gestiona
+   * con la clave '__unified__' en comboSeleccionadoActual.
    * Se llama al cargar y cada vez que cambia la selección o el pedido.
    */
   function renderizarCombos() {
     if (!combosContainer) return;
     if (combosData.length === 0) return;
 
-    let html = '';
-
+    // ── Construir lista plana de todas las presentaciones con referencia al combo padre
+    const todasLasPres = [];
     combosData.forEach(combo => {
-      const estado = comboSeleccionadoActual[combo.id] || {
-        presentacionId: combo.presentaciones[0].id,
-        cantidad: 1
-      };
-      const presActiva = combo.presentaciones.find(p => p.id === estado.presentacionId) || combo.presentaciones[0];
-      const cantidad = estado.cantidad || 1;
-      const itemId = `${combo.id}--${presActiva.id}`;
-      const yaEnPedido = listaPedido.some(i => i.id === itemId);
-
-      html += `
-        <div class="combo-card" data-combo-id="${combo.id}">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-0">
-
-            <!-- Imagen -->
-            <div class="relative h-56 md:h-full overflow-hidden bg-surface-container">
-              <img src="${combo.imagen}" alt="${combo.nombre}" class="w-full h-full object-cover" loading="lazy">
-              <div class="absolute inset-0 bg-gradient-to-t from-primary/70 via-transparent to-transparent"></div>
-              <div class="absolute bottom-4 left-4">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-on-secondary font-label-sm text-xs font-bold uppercase tracking-wider shadow">
-                  <span class="material-symbols-outlined text-sm">local_fire_department</span>
-                  Combo Parrillero
-                </span>
-              </div>
-            </div>
-
-            <!-- Info y selector -->
-            <div class="p-6 flex flex-col gap-4">
-              <div>
-                <h3 class="font-headline-md text-2xl font-bold text-primary">${combo.nombre}</h3>
-                <p class="font-body-sm text-sm text-on-surface-variant mt-1 leading-relaxed">${combo.descripcion}</p>
-              </div>
-
-              <!-- Selector de presentación -->
-              <div>
-                <span class="font-label-sm text-xs uppercase tracking-wider text-on-surface-variant font-semibold block mb-2">Elige el tamaño:</span>
-                <div class="flex gap-2 flex-wrap">
-                  ${combo.presentaciones.map(p => `
-                    <button type="button"
-                      class="combo-pres-pill ${p.id === presActiva.id ? 'active' : ''}"
-                      data-action="seleccionar-pres"
-                      data-combo-id="${combo.id}"
-                      data-pres-id="${p.id}">
-                      <span class="font-bold text-sm block">${p.nombre}</span>
-                      <span class="text-[11px] block mt-0.5 ${p.id === presActiva.id ? 'text-on-secondary' : 'text-on-surface-variant'}">${p.personas} pers. · ${p.pesoEstimado}</span>
-                    </button>
-                  `).join('')}
-                </div>
-              </div>
-
-              <!-- Composición base -->
-              <div class="bg-surface-container rounded-xl p-3">
-                <span class="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant font-semibold block mb-1.5">Composición base (provisional):</span>
-                <ul class="space-y-1">
-                  ${presActiva.composicion.map(c => `
-                    <li class="font-body-sm text-xs text-on-surface-variant flex items-center gap-1.5">
-                      <span class="w-1.5 h-1.5 rounded-full bg-secondary/60 shrink-0"></span>
-                      ${c.corte}: <strong class="ml-0.5">${c.cantidad}</strong>
-                    </li>
-                  `).join('')}
-                </ul>
-              </div>
-
-              <!-- Precio provisional -->
-              <div>
-                <span class="combo-provisional-badge">
-                  <span class="material-symbols-outlined text-sm">info</span>
-                  ${presActiva.precioProvisionalTexto}
-                </span>
-              </div>
-
-              <!-- Selector cantidad + botón agregar -->
-              <div class="flex items-center gap-3 mt-auto pt-2">
-                <div class="flex items-center gap-2 shrink-0">
-                  <button type="button" class="qty-stepper-btn" data-action="combo-qty-menos" data-combo-id="${combo.id}" aria-label="Reducir cantidad">−</button>
-                  <span class="font-title-sm font-bold text-primary w-8 text-center tabular-nums" data-combo-qty="${combo.id}">${cantidad}</span>
-                  <button type="button" class="qty-stepper-btn" data-action="combo-qty-mas" data-combo-id="${combo.id}" aria-label="Aumentar cantidad">+</button>
-                </div>
-                <button type="button"
-                  class="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-title-sm text-sm font-semibold transition-all duration-200 shadow-sm
-                    ${yaEnPedido ? 'bg-secondary text-on-secondary hover:bg-primary-container' : 'bg-primary-container text-on-primary hover:bg-secondary'}"
-                  data-action="agregar-combo"
-                  data-combo-id="${combo.id}">
-                  <span class="material-symbols-outlined text-lg leading-none">${yaEnPedido ? 'check_circle' : 'add_shopping_cart'}</span>
-                  <span>${yaEnPedido ? 'En tu pedido (editar)' : 'Agregar al pedido'}</span>
-                </button>
-              </div>
-
-              <span class="font-label-sm text-[11px] text-on-surface-variant text-center leading-relaxed">${combo.notaComercial}</span>
-            </div>
-          </div>
-        </div>`;
+      combo.presentaciones.forEach(pres => {
+        todasLasPres.push({ combo, pres });
+      });
     });
 
-    combosContainer.innerHTML = html;
+    // ── Estado global de la tarjeta unificada
+    if (!comboSeleccionadoActual['__unified__']) {
+      // Primera carga: seleccionar Parrillero 4 por defecto
+      const primera = todasLasPres[0];
+      comboSeleccionadoActual['__unified__'] = {
+        comboId: primera.combo.id,
+        presentacionId: primera.pres.id,
+        cantidad: 1
+      };
+    }
 
-    // --- Listeners: selector de presentación ---
-    combosContainer.querySelectorAll('button[data-action="seleccionar-pres"]').forEach(btn => {
+    const estadoU = comboSeleccionadoActual['__unified__'];
+    const entradaActiva = todasLasPres.find(
+      e => e.combo.id === estadoU.comboId && e.pres.id === estadoU.presentacionId
+    ) || todasLasPres[0];
+    const { combo: comboActivo, pres: presActiva } = entradaActiva;
+    const cantidad = estadoU.cantidad || 1;
+    const itemId = `${comboActivo.id}--${presActiva.id}`;
+    const yaEnPedido = listaPedido.some(i => i.id === itemId);
+
+    // ── Imagen: usar la del combo activo
+    const imagenSrc = comboActivo.imagen;
+
+    // ── Pills para las 4 opciones
+    const pillsHtml = todasLasPres.map(({ combo, pres }) => {
+      const esActiva = combo.id === estadoU.comboId && pres.id === estadoU.presentacionId;
+      const subLabel = pres.personas
+        ? `${pres.personas} pers.${pres.pesoEstimado ? ' · ' + pres.pesoEstimado : ''}`
+        : 'Presentación familiar';
+      const precioLabel = `$ ${Number(pres.precio).toLocaleString('es-CO')}`;
+      return `
+        <button type="button"
+          class="combo-pres-pill ${esActiva ? 'active' : ''}"
+          data-action="seleccionar-pres-unificado"
+          data-combo-id="${combo.id}"
+          data-pres-id="${pres.id}">
+          <span class="font-bold text-sm block">${pres.nombre}</span>
+          <span class="text-[11px] block mt-0.5 ${esActiva ? 'text-on-secondary' : 'text-on-surface-variant'}">${subLabel}</span>
+          <span class="text-[11px] block font-semibold ${esActiva ? 'text-on-secondary' : 'text-primary'}">${precioLabel}</span>
+        </button>`;
+    }).join('');
+
+    // ── Composición de la presentación activa
+    const composicionHtml = presActiva.composicion.map(c => `
+      <li class="font-body-sm text-xs text-on-surface-variant flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-secondary/60 shrink-0"></span>
+        ${c.corte}: <strong class="ml-0.5">${c.cantidad}</strong>
+      </li>`).join('');
+
+    // ── Info de personas/peso (solo si aplica)
+    const infoPersonas = presActiva.personas
+      ? `<span class="font-label-sm text-xs text-on-surface-variant">${presActiva.personas} personas · ${presActiva.pesoEstimado || ''}</span>`
+      : `<span class="font-label-sm text-xs text-on-surface-variant">Presentación familiar</span>`;
+
+    combosContainer.innerHTML = `
+      <div class="combo-card" id="combos-unified-card">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-0">
+
+          <!-- Imagen (cambia con el combo activo) -->
+          <div class="relative h-56 md:h-full overflow-hidden bg-surface-container">
+            <img id="combos-unified-img"
+              src="${imagenSrc}"
+              alt="${comboActivo.nombre}"
+              class="w-full h-full object-cover transition-opacity duration-300"
+              loading="lazy">
+            <div class="absolute inset-0 bg-gradient-to-t from-primary/70 via-transparent to-transparent"></div>
+            <div class="absolute bottom-4 left-4">
+              <span id="combos-unified-badge"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-on-secondary font-label-sm text-xs font-bold uppercase tracking-wider shadow">
+                <span class="material-symbols-outlined text-sm">local_fire_department</span>
+                <span id="combos-unified-badge-text">${comboActivo.nombre}</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Panel derecho -->
+          <div class="p-6 flex flex-col gap-4">
+
+            <!-- Título y descripción (del combo activo) -->
+            <div>
+              <h3 id="combos-unified-titulo" class="font-headline-md text-2xl font-bold text-primary">
+                ${comboActivo.nombre} – ${presActiva.nombre}
+              </h3>
+              <p id="combos-unified-desc" class="font-body-sm text-sm text-on-surface-variant mt-1 leading-relaxed">
+                ${comboActivo.descripcion}
+              </p>
+            </div>
+
+            <!-- Selector unificado de las 4 presentaciones -->
+            <div>
+              <span class="font-label-sm text-xs uppercase tracking-wider text-on-surface-variant font-semibold block mb-2">
+                Elige el tamaño:
+              </span>
+              <div id="combos-unified-pills" class="flex gap-2 flex-wrap">
+                ${pillsHtml}
+              </div>
+            </div>
+
+            <!-- Info de personas / peso de la presentación activa -->
+            <div id="combos-unified-info-personas">
+              ${infoPersonas}
+            </div>
+
+            <!-- Composición del combo activo -->
+            <div class="bg-surface-container rounded-xl p-3">
+              <span class="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant font-semibold block mb-1.5">
+                Composición del combo:
+              </span>
+              <ul id="combos-unified-composicion" class="space-y-1">
+                ${composicionHtml}
+              </ul>
+            </div>
+
+            <!-- Precio del combo activo -->
+            <div>
+              <span id="combos-unified-precio" class="text-xl font-bold text-primary">
+                $ ${Number(presActiva.precio).toLocaleString('es-CO')}
+              </span>
+            </div>
+
+            <!-- Stepper cantidad + botón agregar -->
+            <div class="flex items-center gap-3 mt-auto pt-2">
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" class="qty-stepper-btn" id="combo-unified-menos" aria-label="Reducir cantidad">−</button>
+                <span id="combo-unified-qty" class="font-title-sm font-bold text-primary w-8 text-center tabular-nums">${cantidad}</span>
+                <button type="button" class="qty-stepper-btn" id="combo-unified-mas" aria-label="Aumentar cantidad">+</button>
+              </div>
+              <button type="button" id="combo-unified-agregar"
+                class="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-title-sm text-sm font-semibold transition-all duration-200 shadow-sm
+                  ${yaEnPedido ? 'bg-secondary text-on-secondary hover:bg-primary-container' : 'bg-primary-container text-on-primary hover:bg-secondary'}">
+                <span class="material-symbols-outlined text-lg leading-none">${yaEnPedido ? 'check_circle' : 'add_shopping_cart'}</span>
+                <span>${yaEnPedido ? 'En tu pedido (editar)' : 'Agregar al pedido'}</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>`;
+
+    // ── Listeners: pills de presentación unificadas
+    combosContainer.querySelectorAll('button[data-action="seleccionar-pres-unificado"]').forEach(btn => {
       btn.addEventListener('click', () => {
         const comboId = btn.getAttribute('data-combo-id');
         const presId = btn.getAttribute('data-pres-id');
-        if (!comboSeleccionadoActual[comboId]) {
-          comboSeleccionadoActual[comboId] = { presentacionId: presId, cantidad: 1 };
-        } else {
-          comboSeleccionadoActual[comboId].presentacionId = presId;
-        }
+        comboSeleccionadoActual['__unified__'] = {
+          comboId,
+          presentacionId: presId,
+          cantidad: 1
+        };
         renderizarCombos();
       });
     });
 
-    // --- Listeners: stepper cantidad (−) ---
-    combosContainer.querySelectorAll('button[data-action="combo-qty-menos"]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const comboId = btn.getAttribute('data-combo-id');
-        if (!comboSeleccionadoActual[comboId]) {
-          comboSeleccionadoActual[comboId] = { presentacionId: null, cantidad: 1 };
+    // ── Listener: stepper −
+    const btnMenos = document.getElementById('combo-unified-menos');
+    if (btnMenos) {
+      btnMenos.addEventListener('click', () => {
+        const e = comboSeleccionadoActual['__unified__'];
+        if (e) {
+          e.cantidad = Math.max(1, (e.cantidad || 1) - 1);
+          const display = document.getElementById('combo-unified-qty');
+          if (display) display.textContent = e.cantidad;
         }
-        const actual = comboSeleccionadoActual[comboId].cantidad || 1;
-        comboSeleccionadoActual[comboId].cantidad = Math.max(1, actual - 1);
-        const display = combosContainer.querySelector(`[data-combo-qty="${comboId}"]`);
-        if (display) display.textContent = comboSeleccionadoActual[comboId].cantidad;
       });
-    });
+    }
 
-    // --- Listeners: stepper cantidad (+) ---
-    combosContainer.querySelectorAll('button[data-action="combo-qty-mas"]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const comboId = btn.getAttribute('data-combo-id');
-        if (!comboSeleccionadoActual[comboId]) {
-          comboSeleccionadoActual[comboId] = { presentacionId: null, cantidad: 1 };
+    // ── Listener: stepper +
+    const btnMas = document.getElementById('combo-unified-mas');
+    if (btnMas) {
+      btnMas.addEventListener('click', () => {
+        const e = comboSeleccionadoActual['__unified__'];
+        if (e) {
+          e.cantidad = Math.min(10, (e.cantidad || 1) + 1);
+          const display = document.getElementById('combo-unified-qty');
+          if (display) display.textContent = e.cantidad;
         }
-        const actual = comboSeleccionadoActual[comboId].cantidad || 1;
-        comboSeleccionadoActual[comboId].cantidad = Math.min(10, actual + 1);
-        const display = combosContainer.querySelector(`[data-combo-qty="${comboId}"]`);
-        if (display) display.textContent = comboSeleccionadoActual[comboId].cantidad;
       });
-    });
+    }
 
-    // --- Listeners: agregar combo al pedido ---
-    combosContainer.querySelectorAll('button[data-action="agregar-combo"]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const comboId = btn.getAttribute('data-combo-id');
-        agregarComboAlPedido(comboId);
+    // ── Listener: agregar al pedido
+    const btnAgregar = document.getElementById('combo-unified-agregar');
+    if (btnAgregar) {
+      btnAgregar.addEventListener('click', () => {
+        const e = comboSeleccionadoActual['__unified__'];
+        if (e) agregarComboAlPedido(e.comboId);
       });
-    });
+    }
   }
 
   /**
    * Agrega o actualiza un combo cerrado en la lista de pedido.
+   * Lee el estado desde '__unified__' (tarjeta unificada) y verifica
+   * que el comboId coincida con la selección activa.
    */
   function agregarComboAlPedido(comboId) {
     const combo = combosData.find(c => c.id === comboId);
     if (!combo) return;
 
-    const estado = comboSeleccionadoActual[comboId] || {
-      presentacionId: combo.presentaciones[0].id,
-      cantidad: 1
-    };
+    // El estado global unificado contiene comboId + presentacionId + cantidad
+    const estadoUnificado = comboSeleccionadoActual['__unified__'];
+    const estado = (estadoUnificado && estadoUnificado.comboId === comboId)
+      ? estadoUnificado
+      : { presentacionId: combo.presentaciones[0].id, cantidad: 1 };
+
     const pres = combo.presentaciones.find(p => p.id === estado.presentacionId) || combo.presentaciones[0];
     const cantidad = estado.cantidad || 1;
     const itemId = `${combo.id}--${pres.id}`;
@@ -750,10 +822,10 @@
       categoria: combo.categoria,
       esCombo: true,
       cantidad: cantidad,
-      personas: pres.personas,
-      pesoEstimado: pres.pesoEstimado,
+      personas: pres.personas || null,
+      pesoEstimado: pres.pesoEstimado || null,
       composicionTexto: composicionTexto,
-      precioProvisionalTexto: pres.precioProvisionalTexto
+      precio: pres.precio
     });
 
     persistirPedido();
